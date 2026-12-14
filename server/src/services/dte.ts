@@ -32,7 +32,7 @@ import {
   urlConsultaPublica,
   validarDte,
 } from '@openfactura/dte'
-import { generarPdfDte } from '@openfactura/dte/pdf'
+import { generarPdfDte, generarTicketTermico } from '@openfactura/dte/pdf'
 import { and, desc, eq, gte, like, lte, min, or, sql } from 'drizzle-orm'
 import type {
   Ambiente,
@@ -631,6 +631,22 @@ export async function pdf(
   return {
     nombre: `${archivo.identificacion.codigoGeneracion}.pdf`,
     bytes: await generarPdfDte(archivo, await opcionesPdf(ctx)),
+  }
+}
+
+/**
+ * Ticket de 58 mm del mismo archivo DTE. No sustituye el PDF de página: es la impresión compacta
+ * del punto de venta. El nombre lleva el sufijo `-ticket` para no pisar `<codigo>.pdf`.
+ */
+export async function ticket(
+  ctx: Ctx,
+  codigo: string,
+): Promise<{ nombre: string; bytes: Uint8Array }> {
+  const archivo = await archivoJson(ctx, codigo)
+  const { productor } = await opcionesPdf(ctx)
+  return {
+    nombre: `${archivo.identificacion.codigoGeneracion}-ticket.pdf`,
+    bytes: await generarTicketTermico(archivo, { productor }),
   }
 }
 

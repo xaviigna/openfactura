@@ -938,6 +938,13 @@ export interface Operaciones {
     cuerpo: never
     respuesta: ArrayBuffer
   }
+  /** Ticket térmico de 58 mm (PDF) */
+  dte_ticket: {
+    params: { codigo: string }
+    query: never
+    cuerpo: never
+    respuesta: ArrayBuffer
+  }
   /** Evaluar si un documento puede invalidarse */
   dte_invalidacion_evaluar: {
     params: { codigo: string }
@@ -1527,6 +1534,7 @@ export const RUTAS: Record<IdOperacion, { metodo: string; ruta: string; binaria?
   dte_obtener: { metodo: 'GET', ruta: '/api/v1/dte/:codigo' },
   dte_json: { metodo: 'GET', ruta: '/api/v1/dte/:codigo/json' },
   dte_pdf: { metodo: 'GET', ruta: '/api/v1/dte/:codigo/pdf', binaria: true },
+  dte_ticket: { metodo: 'GET', ruta: '/api/v1/dte/:codigo/ticket', binaria: true },
   dte_invalidacion_evaluar: { metodo: 'GET', ruta: '/api/v1/dte/:codigo/invalidacion' },
   dte_invalidar: { metodo: 'POST', ruta: '/api/v1/dte/:codigo/invalidar' },
   dte_retorno: { metodo: 'POST', ruta: '/api/v1/dte/:codigo/retorno' },

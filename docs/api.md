@@ -212,6 +212,7 @@ del cliente guardado.
 - `GET /dte/:codigo` → `Documento & { dte, respuestaMh, eventos[] }` (`:codigo` = código de generación o id)
 - `GET /dte/:codigo/json` → archivo DTE oficial (estructura + `firmaElectronica` + `selloRecibido`)
 - `GET /dte/:codigo/pdf` → `application/pdf`
+- `GET /dte/:codigo/ticket` → `application/pdf` de un rollo de 58 mm (punto de venta, contenido de 48 mm). No sustituye al PDF de página, que es la representación gráfica oficial de CCF, NC y ND.
 - `POST /dte/:codigo/invalidar` (`dte:invalidate`) — `{ tipoAnulacion: 1|2|3, motivoAnulacion?,
   codigoGeneracionReemplazo?, solicitante?: { nombre, tipoDocumento, numDocumento }, responsable? }`.
   Sin `responsable` usa el «Responsable de anulaciones» del emisor y, si no hay,

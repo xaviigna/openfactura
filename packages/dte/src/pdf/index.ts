@@ -7,10 +7,11 @@
  */
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib'
 import qrcode from 'qrcode-generator'
-import { distritosDe, municipiosDe, valorCatalogo } from '../catalogs'
+import { valorCatalogo } from '../catalogs'
 import { urlConsultaPublica } from '../ids'
 import { tipoDeDocumento } from '../schemas'
 import { NOMBRES_DTE, type Dte } from '../types'
+import { dinero, direccion, FILAS_RESUMEN, FINALES, limpiar, nombreDocumento, numero, partir as partirTexto, vacio } from './comun'
 
 /** Lado máximo, en píxeles, de un logo ya decodificado. */
 const LOGO_MAX_LADO = 2000
@@ -32,41 +33,12 @@ const GRIS = rgb(0.4, 0.42, 0.46)
 const LINEA = rgb(0.7, 0.72, 0.75)
 const BLANCO = rgb(1, 1, 1)
 
-/** Helvetica estándar usa WinAnsi: se sustituye lo que no puede codificar. */
-const limpiar = (texto: unknown) => String(texto ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7E\xA0-\xFF€–—‘’“”•…]/g, '?')
-const dinero = (v: unknown) => `$${Number(v ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const numero = (v: unknown) => Number(v ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })
-const vacio = (v: unknown) => v === null || v === undefined || v === ''
-
-function partir(texto: string, fuente: PDFFont, tamano: number, ancho: number): string[] {
-  const lineas: string[] = []
-  let actual = ''
-  for (const palabra of limpiar(texto).split(' ')) {
-    let resto = palabra
-    while (fuente.widthOfTextAtSize(resto, tamano) > ancho) {
-      let corte = resto.length - 1
-      while (corte > 1 && fuente.widthOfTextAtSize(resto.slice(0, corte), tamano) > ancho) corte--
-      if (actual) { lineas.push(actual); actual = '' }
-      lineas.push(resto.slice(0, corte))
-      resto = resto.slice(corte)
-    }
-    const candidato = actual ? `${actual} ${resto}` : resto
-    if (fuente.widthOfTextAtSize(candidato, tamano) > ancho) { lineas.push(actual); actual = resto } else actual = candidato
-  }
-  if (actual) lineas.push(actual)
+/** Como `partir` de `comun`, pero una línea vacía deja una línea en blanco (así la medía la página). */
+const partir = (texto: string, fuente: PDFFont, tamano: number, ancho: number) => {
+  const lineas = partirTexto(texto, fuente, tamano, ancho)
   return lineas.length ? lineas : ['']
 }
 
-/** Complemento, distrito, municipio y departamento con sus nombres de catálogo. */
-function direccion(d: any): string | null {
-  if (!d) return null
-  const depto = d.departamento as string | undefined
-  const distrito = depto ? distritosDe(depto).find(v => v.codigo === d.distrito)?.valor : undefined
-  const municipio = depto ? municipiosDe(depto).find(v => v.codigo === d.municipio)?.valor : undefined
-  return [d.complemento, distrito, municipio, depto ? valorCatalogo('CAT-012', depto) : undefined].filter(Boolean).join(', ') || null
-}
-
-const nombreDocumento = (codigo: unknown) => (vacio(codigo) ? null : (valorCatalogo('CAT-022', String(codigo)) ?? String(codigo)))
 const nombreTipo = (codigo: unknown) => NOMBRES_DTE[codigo as keyof typeof NOMBRES_DTE] ?? valorCatalogo('CAT-002', String(codigo)) ?? String(codigo ?? '')
 
 // --- Cuerpo: columnas posibles. Las de venta se muestran si el tipo las exige o si traen valores.
@@ -97,23 +69,6 @@ const ROLES: Record<string, [emisor: string, receptor: string]> = {
   '08': ['Comisionista (Emisor)', 'Mandante (Receptor)'], '09': ['Agente perceptor (Emisor)', 'Afiliado (Receptor)'],
   '15': ['Donatario (Emisor)', 'Donante (Receptor)']
 }
-
-// --- Resumen: [campo, nombre oficial, se muestra aunque sea 0]
-const RESUMEN: Array<[string, string, boolean]> = [
-  ['totalNoSuj', 'Total de operaciones no sujetas', true], ['totalExenta', 'Total de operaciones exentas', true],
-  ['totalGravada', 'Total de operaciones gravadas', true], ['exportacion', 'Total de operaciones de exportación', false], ['totalCompra', 'Total de operaciones', true],
-  ['totalCompraExcluidos', 'Total de compras a sujetos excluidos', false], ['totalSujetoRetencion', 'Total monto sujeto a retención', true],
-  ['subTotalVentas', 'Suma de operaciones', true], ['descuNoSuj', 'Descuento global a ventas no sujetas', true],
-  ['descuExenta', 'Descuento global a ventas exentas', true], ['descuGravada', 'Descuento global a ventas gravadas', true],
-  ['descu', 'Descuento global al total de operaciones', true], ['@tributos', '', false], ['seguro', 'Seguro', false], ['flete', 'Flete', false],
-  ['totalSeguro', 'Seguro', false], ['totalFlete', 'Flete', false], ['subTotal', 'Sub-Total', true], ['ivaPerci', 'IVA Percibido', false],
-  ['ivaRete', 'IVA Retenido', true], ['totalIva', 'IVA 13%', false], ['reteRenta', 'Retención Renta', true],
-  ['montoTotalOperacion', 'Monto Total de la Operación', true], ['totalNoGravado', 'Total cargos / abonos que no afectan la base imponible', true],
-  ['totalNoOnerosas', 'Transferencias de bienes no onerosas', false], ['saldoFavor', 'Saldo a favor', false],
-  ['totalIvaRetenido', 'Total IVA retenido', true], ['totalPagar', 'Total a Pagar', true], ['total', 'Total', true],
-  ['valorTotal', 'Total de la donación', true]
-]
-const FINALES = new Set(['totalPagar', 'total', 'totalIvaRetenido', 'valorTotal'])
 
 const ETIQUETAS_MOTIVO: Record<string, string> = {
   tipoAnulacion: 'Tipo de invalidación', motivoAnulacion: 'Motivo de la invalidación',
@@ -405,7 +360,7 @@ export async function generarPdfDte(archivo: Dte & { selloRecibido?: string | nu
   // === Resumen ============================================================
   if (res) {
     const filas: Array<[string, string, boolean]> = []
-    for (const [clave, etiqueta, siempre] of RESUMEN) {
+    for (const { clave, etiqueta, siempre } of FILAS_RESUMEN) {
       if (clave === '@tributos') {
         for (const t of res.tributos ?? []) filas.push([t.descripcion ?? `Tributo ${t.codigo}`, dinero(t.valor), false])
         continue
@@ -478,3 +433,5 @@ export async function generarPdfDte(archivo: Dte & { selloRecibido?: string | nu
   })
   return pdf.save()
 }
+
+export { ANCHO_TICKET_PT, generarTicketTermico, type OpcionesTicket } from './ticket'

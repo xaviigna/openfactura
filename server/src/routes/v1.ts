@@ -52,6 +52,7 @@ import {
   pdf,
   previsualizar,
   resumenTablero,
+  ticket,
   transmitirContingencia,
 } from '../services/dte'
 import {
@@ -246,6 +247,13 @@ export const v1 = new Hono<Entorno>()
   })
   .get('/dte/:codigo/pdf', async (c) => {
     const { nombre, bytes } = await pdf(c.var.ctx, c.req.param('codigo'))
+    return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${nombre}"`,
+    })
+  })
+  .get('/dte/:codigo/ticket', async (c) => {
+    const { nombre, bytes } = await ticket(c.var.ctx, c.req.param('codigo'))
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="${nombre}"`,

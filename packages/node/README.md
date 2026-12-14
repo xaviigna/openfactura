@@ -19,6 +19,7 @@ const doc = await of.dte.emitir({
 })
 console.log(doc.estado, doc.selloRecibido)
 const pdf = await of.dte.pdf(doc.codigoGeneracion) // ArrayBuffer
+const ticket = await of.dte.ticket(doc.codigoGeneracion) // ticket de 58 mm; la representación oficial de CCF/NC/ND es `pdf`
 ```
 
 - **Idempotencia y reintentos.** Cada emisión lleva una clave de idempotencia (generada si no pasas

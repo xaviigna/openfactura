@@ -52,6 +52,9 @@ export class OpenFactura {
     /** El PDF (representación gráfica). */
     pdf: (codigo: string) =>
       this.t.llamar('dte_pdf', { params: { codigo } }) as Promise<ArrayBuffer>,
+    /** Ticket térmico de 58 mm (PDF), para el punto de venta. */
+    ticket: (codigo: string) =>
+      this.t.llamar('dte_ticket', { params: { codigo } }) as Promise<ArrayBuffer>,
     /** Plazo, motivos que piden reemplazo y bloqueos de una invalidación; no transmite nada. */
     evaluarInvalidacion: (codigo: string) =>
       this.t.llamar('dte_invalidacion_evaluar', { params: { codigo } }),

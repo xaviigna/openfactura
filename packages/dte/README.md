@@ -6,7 +6,7 @@ Construye, valida, firma y transmite. Sin Java ni Docker: la firma usa WebCrypto
 
 ```ts
 import { ClienteMH, construirFactura, emitirDte } from '@openfactura/dte'
-import { generarPdfDte } from '@openfactura/dte/pdf'
+import { generarPdfDte, generarTicketTermico } from '@openfactura/dte/pdf'
 
 const cliente = new ClienteMH({ ambiente: '00', usuario: NIT, password: PASSWORD_API })
 
@@ -19,6 +19,8 @@ const { archivo } = await emitirDte(cliente, dte, { certificado: crtXml, passwor
 archivo.selloRecibido        // sello de recepción del MH
 JSON.stringify(archivo)      // archivo DTE a entregar: estructura + firmaElectronica + selloRecibido
 await generarPdfDte(archivo) // representación gráfica con QR
+await generarTicketTermico(archivo) // ticket de 58 mm (48 mm impresos) para el punto de venta; no sustituye al PDF de página
+await generarTicketTermico(archivo, { anchoImprimible: 54 }) // 30 a 54 mm; por defecto 48
 ```
 
 Pruébalo sin credenciales: `bun run demo` (emite contra un MH simulado y deja JSON + PDF en `examples/salida/`).
@@ -31,7 +33,7 @@ Pruébalo sin credenciales: `bun run demo` (emite contra un MH simulado y deja J
 | Validación | Los 15 JSON Schemas oficiales + catálogos CAT-001…CAT-033. Validador propio sin `eval` (apto para Workers), contrastado con Ajv en los tests. |
 | Firma | JWS RS512 compatible con el firmador oficial; lee el `.crt` del MH y verifica la contraseña de la llave privada. |
 | Transmisión | Autenticación, recepción uno a uno y por lotes, consultas, invalidación, contingencia. Política de reintentos del Manual Técnico (8 s → consulta → reenvío ×2 → contingencia). |
-| Extras | Número de control, código de generación, URL/QR de consulta pública, plazos de invalidación y de retorno, PDF, y un MH simulado (`@openfactura/dte/mock`) para desarrollo y CI. |
+| Extras | Número de control, código de generación, URL/QR de consulta pública, plazos de invalidación y de retorno, PDF, ticket térmico de 58 mm, y un MH simulado (`@openfactura/dte/mock`) para desarrollo y CI. |
 
 ## Reglas de cálculo aplicadas
 

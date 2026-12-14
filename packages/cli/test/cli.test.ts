@@ -808,6 +808,17 @@ describe('otros comandos', () => {
     expect(readFileSync(join(t.carpeta, 'ABC-123.pdf'), 'utf8')).toBe('%PDF-1.7 falso')
   })
 
+  it('dte ticket guarda <codigo>-ticket.pdf', async () => {
+    const pdf = new TextEncoder().encode('%PDF-1.7 ticket')
+    const t = crearEntorno({
+      env: conClave,
+      respuestas: [new Response(pdf, { headers: { 'Content-Type': 'application/pdf' } })],
+    })
+    expect(await ejecutar(['dte', 'ticket', 'ABC-123'], t.ent)).toBe(0)
+    expect(t.llamadas[0]?.url.pathname).toBe('/api/v1/dte/ABC-123/ticket')
+    expect(readFileSync(join(t.carpeta, 'ABC-123-ticket.pdf'), 'utf8')).toBe('%PDF-1.7 ticket')
+  })
+
   it('productos add convierte los números; clientes add acepta --file', async () => {
     const p = crearEntorno({
       env: conClave,

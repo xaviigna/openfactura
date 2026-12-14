@@ -594,6 +594,18 @@ export const RUTAS: Ruta[] = [
   },
   {
     metodo: 'get',
+    ruta: '/dte/:codigo/ticket',
+    id: 'dte_ticket',
+    etiqueta: 'DTE',
+    resumen: 'Ticket térmico de 58 mm (PDF)',
+    descripcion:
+      'PDF en blanco y negro, del ancho de un rollo de 58 mm (contenido de 48 mm), para el punto de venta. Lleva código de generación, número de control, sello de recepción, líneas de firma y, si el documento trae fecha y ambiente, el QR de consulta pública. Los montos salen del DTE, sin recalcular. No sustituye la representación gráfica de página (`/pdf`), que sigue siendo la oficial de CCF, NC y ND. Un documento muy largo sale en varias páginas del mismo ancho.',
+    permiso: 'dte:read',
+    respuestas: ok('PDF del ticket.', 'pdf'),
+    errores: [404, 409],
+  },
+  {
+    metodo: 'get',
     ruta: '/dte/:codigo/invalidacion',
     id: 'dte_invalidacion_evaluar',
     etiqueta: 'DTE',

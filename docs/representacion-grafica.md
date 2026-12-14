@@ -400,3 +400,34 @@ Recomendaciones de este proyecto, derivadas de las reglas anteriores:
 - Tamaño mínimo, posición o nivel de corrección del código QR: no se encontró ninguna especificación.
 - Obligación expresa de reemitir la representación gráfica al obtener el sello tras una contingencia: no encontrada; ver sección 6.
 - URL exacta del QR: transcrita de OCR con correcciones; verificar contra el PDF del Manual Técnico, sección 5.
+
+## 12. Ticket térmico de 58 mm
+
+Además del PDF de página, el SDK puede imprimir un ticket para rollo de 58 mm (`generarTicketTermico`
+en `@openfactura/dte/pdf`, y `GET /dte/:codigo/ticket`). Es una impresión de punto de venta, en blanco
+y negro: cada ítem ocupa pocas líneas (la descripción se parte hasta en 3) y al pie van el QR de
+consulta pública y las líneas de firma.
+
+**No sustituye la representación gráfica de página.** Esa sigue siendo `generarPdfDte` y es la que
+cumple la lista de este documento, incluidas las secciones vacías de clase B/D. En particular, para
+el comprobante de crédito fiscal, la nota de crédito y la nota de débito, la representación gráfica
+oficial que se entrega al receptor es el PDF de página; el ticket es una copia de mostrador. El
+ticket omite las secciones vacías para no gastar rollo.
+
+- **Montos.** Salen del JSON sin recalcular (Anexo I, regla 4). El resumen usa la misma tabla de
+  filas que el PDF de página (`src/pdf/comun.ts`), con etiquetas más cortas: incluye seguro, flete,
+  total sujeto a retención, compras a sujetos excluidos y transferencias no onerosas, de modo que los
+  totales de una factura de exportación o de un comprobante de retención cuadran. Un monto negativo
+  se imprime `-$5.00`, en el ticket y en la página.
+- **Identificadores.** Código de generación, número de control y sello de recepción (o «Pendiente»
+  si aún no existe, y en contingencia). El QR con la URL del Manual Técnico, sección 5, sólo se
+  imprime si el documento trae fecha de emisión y ambiente 00 o 01; sin ellos no hay URL que codificar.
+  Con `ambiente = 00` el ticket destaca que el documento no tiene validez legal.
+- **Ancho.** El papel es de 58 mm, pero una cabeza térmica típica imprime unos 48 mm. El contenido va
+  centrado en 48 mm por defecto; `anchoImprimible` (en mm, de 30 a 54) lo cambia. Con 54 mm se
+  aprovecha casi todo el rollo, a riesgo de que la impresora recorte los bordes.
+- **Documentos largos.** El ticket se parte en páginas de unos 345 mm de alto, todas de 58 mm de ancho.
+  Cada página después de la primera lleva un encabezado con el tipo de documento y el número de
+  control, y todas el pie «Página i de n». El QR y las firmas quedan al final de la última página.
+  Una impresora de rollo continuo las imprime una tras otra; en una de corte automático, cada página
+  sale como un tramo.

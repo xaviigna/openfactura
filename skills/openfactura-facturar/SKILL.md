@@ -34,7 +34,8 @@ un número de control. Sólo se deshace con una invalidación, que tiene plazos.
 5. Resumen y confirmación del usuario.
 6. `dte_emitir` con la misma entrada más `idempotencyKey`.
 7. Informa `estado`, `numeroControl`, `codigoGeneracion`, `total` y, si existe, `urlConsulta`. El PDF y
-   el JSON oficial se obtienen con `dte_obtener` o `openfactura dte pdf|json <codigo>`.
+   el JSON oficial se obtienen con `dte_obtener` o `openfactura dte pdf|json <codigo>`. El ticket
+   térmico de 58 mm se descarga con `openfactura dte ticket <codigo>`.
 
 ## ¿Qué documento corresponde?
 

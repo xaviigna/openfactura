@@ -790,6 +790,19 @@ async function dtePdf(ctx: Contexto): Promise<undefined> {
   return undefined
 }
 
+async function dteTicket(ctx: Contexto): Promise<undefined> {
+  const codigo = ctx.args[0] as string
+  const bytes = await ctx.api().descargar(`/dte/${segmento(codigo)}/ticket`)
+  const destino = resolve(ctx.ent.cwd, ctx.op('output') ?? `${basename(codigo)}-ticket.pdf`)
+  await writeFile(destino, bytes)
+  mostrar(
+    ctx,
+    { archivo: destino, bytes: bytes.length },
+    () => `Ticket guardado en ${destino} (${bytes.length} bytes)`,
+  )
+  return undefined
+}
+
 async function dteInvalidacion(ctx: Contexto): Promise<undefined> {
   const { datos } = await ctx
     .api()
@@ -1790,6 +1803,14 @@ export const COMANDOS: Comando[] = [
     opciones: ['output'],
     args: [1, 1],
     accion: dtePdf,
+  },
+  {
+    nombre: 'dte ticket',
+    uso: 'dte ticket <codigoGeneracion> [-o <archivo.pdf>]',
+    resumen: 'Descarga el ticket térmico de 58 mm (PDF)',
+    opciones: ['output'],
+    args: [1, 1],
+    accion: dteTicket,
   },
   {
     nombre: 'dte invalidacion',

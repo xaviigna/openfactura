@@ -158,6 +158,11 @@ describe('emisión', () => {
     const pdf = await cliente.pedir('GET', `/api/v1/dte/${codigo}/pdf`)
     expect(pdf.headers.get('content-type')).toBe('application/pdf')
     expect(new TextDecoder().decode((await pdf.arrayBuffer()).slice(0, 4))).toBe('%PDF')
+
+    const ticket = await cliente.pedir('GET', `/api/v1/dte/${codigo}/ticket`)
+    expect(ticket.headers.get('content-type')).toBe('application/pdf')
+    expect(ticket.headers.get('content-disposition')).toContain(`${codigo}-ticket.pdf`)
+    expect(new TextDecoder().decode((await ticket.arrayBuffer()).slice(0, 4))).toBe('%PDF')
   })
 
   it('un documento inválido no consume número de control', async () => {
@@ -390,6 +395,7 @@ describe('aislamiento entre organizaciones', () => {
       `/api/v1/dte/${doc.id}`,
       `/api/v1/dte/${doc.codigoGeneracion}/json`,
       `/api/v1/dte/${doc.codigoGeneracion}/pdf`,
+      `/api/v1/dte/${doc.codigoGeneracion}/ticket`,
       `/api/v1/productos/${producto.id}`,
     ]) {
       expect((await b.cliente.pedir('GET', ruta)).status, ruta).toBe(404)

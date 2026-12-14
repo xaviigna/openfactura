@@ -142,6 +142,15 @@ describe('cliente', () => {
     expect(new TextDecoder().decode(bytes)).toBe('%PDF')
   })
 
+  it('ticket devuelve los bytes del rollo de 58 mm', async () => {
+    const { of, llamadas } = cliente([
+      new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 }),
+    ])
+    const bytes = new Uint8Array(await of.dte.ticket('ABC'))
+    expect(new TextDecoder().decode(bytes)).toBe('%PDF')
+    expect(llamadas[0]?.url.pathname).toBe('/api/v1/dte/ABC/ticket')
+  })
+
   it('rechaza una clave mal formada', () => {
     expect(() => new OpenFactura({ apiKey: 'sk_123' })).toThrow(TypeError)
   })

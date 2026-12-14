@@ -41,6 +41,7 @@ export {
   obtener,
   pdf,
   previsualizar,
+  ticket,
   transmitirContingencia,
   type VistaDocumento,
 } from './services/dte'
