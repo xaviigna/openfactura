@@ -19,7 +19,8 @@ const { archivo } = await emitirDte(cliente, dte, { certificado: crtXml, passwor
 archivo.selloRecibido        // sello de recepción del MH
 JSON.stringify(archivo)      // archivo DTE a entregar: estructura + firmaElectronica + selloRecibido
 await generarPdfDte(archivo) // representación gráfica con QR
-await generarTicketTermico(archivo) // ticket térmico de 58 mm, para el punto de venta
+await generarTicketTermico(archivo) // ticket de 58 mm (48 mm impresos) para el punto de venta; no sustituye al PDF de página
+await generarTicketTermico(archivo, { anchoImprimible: 54 }) // 30 a 54 mm; por defecto 48
 ```
 
 Pruébalo sin credenciales: `bun run demo` (emite contra un MH simulado y deja JSON + PDF en `examples/salida/`).

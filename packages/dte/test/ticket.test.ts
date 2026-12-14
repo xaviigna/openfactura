@@ -1,9 +1,19 @@
 import { inflateSync } from 'node:zlib'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { construirCreditoFiscal, construirFactura, urlConsultaPublica, type Dte } from '../src'
-import { ANCHO_TICKET_PT, generarTicketTermico } from '../src/pdf'
-import { contribuyente, ctx } from './fixtures'
+import {
+  construirCreditoFiscal,
+  construirExportacion,
+  construirFactura,
+  construirNotaCredito,
+  construirRetencion,
+  construirSujetoExcluido,
+  urlConsultaPublica,
+  type Dte,
+} from '../src'
+import { ANCHO_TICKET_PT, generarPdfDte, generarTicketTermico } from '../src/pdf'
+import { FILAS_RESUMEN } from '../src/pdf/comun'
+import { contribuyente, ctx, emisor } from './fixtures'
 
 const A4_ANCHO = 595.28
 
@@ -16,9 +26,8 @@ function flujos(bytes: Uint8Array): string[] {
     const inicio = (marca.index ?? 0) + marca[0].length
     const fin = latin.indexOf('endstream', inicio)
     if (fin < 0) continue
-    let datos = crudo.subarray(inicio, fin)
-    if (datos[datos.length - 1] === 0x0a) datos = datos.subarray(0, -1)
-    if (datos[datos.length - 1] === 0x0d) datos = datos.subarray(0, -1)
+    // pdf-lib escribe `stream\n<datos>\nendstream`: se quita sólo ese salto, no un byte de los datos.
+    const datos = crudo.subarray(inicio, crudo[fin - 1] === 0x0a ? fin - 1 : fin)
     try {
       salida.push(inflateSync(datos).toString('latin1'))
     } catch {
@@ -48,6 +57,40 @@ const textoDe = (bytes: Uint8Array) => cadenasPdf(bytes).join('\n')
 /** Rectángulos rellenos. El QR se dibuja como muchos de ellos. */
 const rectangulos = (bytes: Uint8Array) =>
   flujos(bytes).reduce((n, flujo) => n + (flujo.match(/\nh\nf\n/g)?.length ?? 0), 0)
+
+const PT_POR_MM = 72 / 25.4
+/** «…» en WinAnsi, tal como lo lee `cadenasPdf`. */
+const PUNTOS = '\x85'
+
+/** Texto dibujado: posición, tamaño y ancho real con las métricas de Helvetica. */
+async function textosConPosicion(bytes: Uint8Array) {
+  const doc = await PDFDocument.create()
+  const fuentes = {
+    Helvetica: await doc.embedFont(StandardFonts.Helvetica),
+    'Helvetica-Bold': await doc.embedFont(StandardFonts.HelveticaBold),
+  }
+  const salida: Array<{ texto: string; x: number; tam: number; ancho: number }> = []
+  const re =
+    /\/(Helvetica(?:-Bold)?)-\d+ ([\d.]+) Tf[\s\S]*?1 0 0 1 ([\d.-]+) ([\d.-]+) Tm\s*<([0-9A-Fa-f]+)> Tj/g
+  for (const flujo of flujos(bytes)) {
+    for (const m of flujo.matchAll(re)) {
+      const texto = hexAWinAnsi(m[5]!)
+      const tam = Number(m[2])
+      const fuente = fuentes[m[1] as keyof typeof fuentes]
+      salida.push({ texto, x: Number(m[3]), tam, ancho: fuente.widthOfTextAtSize(texto, tam) })
+    }
+  }
+  return salida
+}
+
+/** Rectángulos rellenos (bandas, avisos y módulos del QR): [x0, x1]. */
+function extensionesRectangulos(bytes: Uint8Array): Array<[number, number]> {
+  const re =
+    /1 0 0 1 ([\d.]+) [\d.]+ cm\n1 0 0 1 0 0 cm\n1 0 0 1 0 0 cm\n0 0 m\n0 [\d.]+ l\n([\d.]+) [\d.]+ l/g
+  return flujos(bytes).flatMap((flujo) =>
+    [...flujo.matchAll(re)].map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])] as [number, number]),
+  )
+}
 
 const factura = (extra: Parameters<typeof ctx>[1] = {}) =>
   construirFactura(ctx(1, extra), {
@@ -227,5 +270,222 @@ describe('ticket térmico de 58 mm', () => {
     for (const pagina of doc.getPages()) expect(pagina.getWidth()).toBeCloseTo(ANCHO_TICKET_PT, 2)
     expect(textoDe(bytes)).toContain('Firma del receptor')
     expect(textoDe(bytes)).toContain(`Página ${doc.getPageCount()} de ${doc.getPageCount()}`)
+  })
+
+  const relacionado = {
+    tipoDocumento: '03',
+    tipoGeneracion: 2 as const,
+    numeroDocumento: 'AC54E9DB-79C5-42CE-B430-EC552C97EFBA',
+    fechaEmision: '2026-05-13',
+  }
+
+  const exportacion = () =>
+    construirExportacion(ctx(), {
+      receptor: {
+        nombre: 'ACME Inc.',
+        tipoDocumento: '37',
+        numDocumento: 'US-123456',
+        codPais: 'US',
+        complemento: '1 Main St, Austin TX',
+        tipoPersona: 2,
+        descActividad: 'Software',
+      },
+      tipoItemExpor: 1,
+      recintoFiscal: '01',
+      tipoRegimen: 'EX-1',
+      regimen: '1000.000',
+      codIncoterms: '01',
+      items: [{ descripcion: 'Café oro', cantidad: 100, precioUni: 3.5, uniMedida: 36 }],
+      flete: 50,
+      seguro: 10,
+    })
+
+  it('en la exportación el seguro y el flete salen y los totales cuadran', async () => {
+    const dte = exportacion()
+    const r = dte.resumen
+    expect(r.totalGravada + r.seguro + r.flete).toBe(r.montoTotalOperacion)
+    const texto = textoDe(await generarTicketTermico({ ...dte, selloRecibido: 'SELLO' }))
+    expect(texto).toMatch(/Seguro\n\$10\.00/)
+    expect(texto).toMatch(/Flete\n\$50\.00/)
+    expect(texto).toContain('$350.00')
+    expect(texto).toContain('$410.00')
+    expect(texto).toContain('TOTAL A PAGAR')
+  })
+
+  it('el ticket y la página imprimen los mismos montos del resumen', async () => {
+    const nc = construirNotaCredito(ctx(), {
+      receptor: contribuyente,
+      documentosRelacionados: [relacionado],
+      items: [
+        { descripcion: 'Jeans', codigo: '0056D', cantidad: 5, precioUni: 21, descuento: 15 },
+        { descripcion: 'Pagos no afectos', cantidad: 1, precioUni: 0, noGravado: -5 },
+      ],
+      retencionIva: true,
+    })
+    for (const dte of [exportacion(), nc]) {
+      const archivo = { ...dte, selloRecibido: 'SELLO' }
+      const ticket = textoDe(await generarTicketTermico(archivo))
+      const pagina = textoDe(await generarPdfDte(archivo))
+      for (const { clave } of FILAS_RESUMEN) {
+        const v = (dte.resumen as Record<string, unknown>)[clave]
+        if (typeof v !== 'number' || v === 0) continue
+        const monto = `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+        expect(pagina, `página ${clave}`).toContain(monto)
+        expect(ticket, `ticket ${clave}`).toContain(monto)
+      }
+    }
+  })
+
+  it('nota de crédito: tributo, retención, ajuste negativo con signo delante y documento relacionado', async () => {
+    const nc = construirNotaCredito(ctx(), {
+      receptor: contribuyente,
+      documentosRelacionados: [relacionado],
+      items: [
+        { descripcion: 'Jeans', codigo: '0056D', cantidad: 5, precioUni: 21, descuento: 15 },
+        { descripcion: 'Pagos no afectos', cantidad: 1, precioUni: 0, noGravado: -5 },
+      ],
+      retencionIva: true,
+    })
+    const texto = textoDe(await generarTicketTermico({ ...nc, selloRecibido: 'SELLO' }))
+    expect(texto).toContain('NOTA DE CRÉDITO')
+    expect(texto).toContain('Documentos relacionados')
+    expect(texto).toContain(relacionado.numeroDocumento)
+    expect(texto).toContain('Impuesto al Valor Agregado 13%')
+    expect(texto).toContain('$11.70')
+    expect(texto).toContain('IVA retenido')
+    expect(texto).toContain('$0.90')
+    expect(texto).toContain('-$5.00')
+    expect(texto).not.toContain('$-5.00')
+    expect(texto).toContain('$95.80')
+  })
+
+  it('factura de sujeto excluido: compra, retención de renta y total', async () => {
+    const fse = construirSujetoExcluido(ctx(), {
+      sujetoExcluido: {
+        tipoDocumento: '13',
+        numDocumento: '01234567-8',
+        nombre: 'María López',
+        direccion: emisor.direccion,
+      },
+      items: [{ descripcion: 'Servicio de jardinería', cantidad: 1, precioUni: 200, tipoItem: 2 }],
+      retencionRenta: true,
+    })
+    const texto = textoDe(await generarTicketTermico({ ...fse, selloRecibido: 'SELLO' }))
+    expect(texto).toContain('FACTURA DE SUJETO EXCLUIDO')
+    expect(texto).toContain('María López')
+    expect(texto).toContain('Retención renta')
+    expect(texto).toContain('$20.00')
+    expect(texto).toContain('$180.00')
+    expect(texto).toContain('TOTAL A PAGAR')
+  })
+
+  it('comprobante de retención: el total de IVA retenido es el total resaltado', async () => {
+    const cr = construirRetencion(ctx(), {
+      receptor: contribuyente,
+      items: [
+        {
+          tipoDte: '03',
+          tipoGeneracion: 2,
+          numeroDocumento: 'AC54E9DB-79C5-42CE-B430-EC552C97EFBA',
+          fechaEmision: '2026-11-01',
+          montoSujetoGrav: 1000,
+          codigoRetencionMH: '22',
+          descripcion: 'Retención 1%',
+        },
+      ],
+    })
+    const texto = textoDe(await generarTicketTermico({ ...cr, selloRecibido: 'SELLO' }))
+    expect(texto).toContain('TOTAL IVA RETENIDO')
+    expect(texto).toContain('$10.00')
+    expect(texto).toContain('$1,000.00')
+  })
+
+  it('una descripción larga se parte hasta en 3 líneas, sin «…», y conserva la línea del monto', async () => {
+    const descripcion =
+      'Café molido 340 g, tostado medio, origen Apaneca, bolsa sellada al vacío con válvula'
+    const dte = construirFactura(ctx(), {
+      items: [{ descripcion, cantidad: 2, precioUni: 4.25 }],
+    })
+    const cadenas = cadenasPdf(await generarTicketTermico({ ...dte, selloRecibido: 'SELLO' }))
+    const inicio = cadenas.findIndex((c) => c.startsWith('1. Café'))
+    expect(inicio).toBeGreaterThanOrEqual(0)
+    const lineas = cadenas.slice(inicio, inicio + 3)
+    expect(lineas.join(' ')).toBe(`1. ${descripcion}`)
+    expect(lineas.join('')).not.toContain(PUNTOS)
+    expect(cadenas.slice(inicio + 3).join('\n')).toContain('$8.50')
+
+    const enorme = construirFactura(ctx(), {
+      items: [{ descripcion: `${descripcion}, ${descripcion}, ${descripcion}`, cantidad: 1, precioUni: 1 }],
+    })
+    const largo = cadenasPdf(await generarTicketTermico({ ...enorme, selloRecibido: 'SELLO' }))
+    expect(largo.filter((c) => c.endsWith(PUNTOS))).toHaveLength(1)
+  })
+
+  it('ítems y montos van a 6.5 pt o más', async () => {
+    const dte = construirFactura(ctx(), {
+      items: [{ descripcion: 'Pan dulce', cantidad: 3, precioUni: 0.75 }],
+    })
+    const textos = await textosConPosicion(
+      await generarTicketTermico({ ...dte, selloRecibido: 'SELLO' }),
+    )
+    for (const buscado of ['2. Pan', '1. Pan dulce', '$2.25', '$0.75', 'Sub-Total']) {
+      const t = textos.find((x) => x.texto.includes(buscado))
+      if (t) expect(t.tam, buscado).toBeGreaterThanOrEqual(6.5)
+    }
+    expect(textos.find((x) => x.texto === '1. Pan dulce')!.tam).toBeGreaterThanOrEqual(6.5)
+    expect(textos.find((x) => x.texto === '$2.25')!.tam).toBeGreaterThanOrEqual(6.5)
+    expect(textos.find((x) => x.texto === 'Sub-Total')!.tam).toBeGreaterThanOrEqual(6.5)
+  })
+
+  it('rotula el monto único de un ítem exento o no sujeto', async () => {
+    const dte = construirFactura(ctx(), {
+      items: [
+        { descripcion: 'Medicina', cantidad: 1, precioUni: 10, tipoVenta: 'exenta' },
+        { descripcion: 'Donativo', cantidad: 1, precioUni: 3, tipoVenta: 'noSujeta' },
+        { descripcion: 'Pan', cantidad: 1, precioUni: 2 },
+      ],
+    })
+    const cadenas = cadenasPdf(await generarTicketTermico({ ...dte, selloRecibido: 'SELLO' }))
+    expect(cadenas).toContain('Exenta $10.00')
+    expect(cadenas).toContain('No suj. $3.00')
+    expect(cadenas).toContain('$2.00')
+  })
+
+  it('el contenido queda dentro de 48 mm centrados y el ancho se puede subir hasta 54 mm', async () => {
+    const dte = factura()
+    dte.cuerpoDocumento[0].descripcion = 'Café molido 340 g, tostado medio, origen Apaneca, bolsa al vacío'
+    const ccf = construirCreditoFiscal(ctx(), {
+      receptor: contribuyente,
+      items: [{ descripcion: 'Servicio', cantidad: 1, precioUni: 42.5 }],
+    })
+    for (const [mm, opciones] of [
+      [48, {}],
+      [54, { anchoImprimible: 54 }],
+      [40, { anchoImprimible: 40 }],
+    ] as const) {
+      const contenido = mm * PT_POR_MM
+      const izq = (ANCHO_TICKET_PT - contenido) / 2
+      for (const d of [dte, ccf, exportacion()]) {
+        const bytes = await generarTicketTermico({ ...d, selloRecibido: 'S'.repeat(37) }, opciones)
+        for (const t of await textosConPosicion(bytes)) {
+          expect(t.x, t.texto).toBeGreaterThanOrEqual(izq - 0.01)
+          expect(t.x + t.ancho, t.texto).toBeLessThanOrEqual(izq + contenido + 0.01)
+        }
+        for (const [x0, x1] of extensionesRectangulos(bytes)) {
+          expect(x0).toBeGreaterThanOrEqual(izq - 0.01)
+          expect(x1).toBeLessThanOrEqual(izq + contenido + 0.2)
+        }
+      }
+    }
+    // Con el valor por defecto el margen es de 5 mm a cada lado.
+    const porDefecto = await textosConPosicion(await generarTicketTermico({ ...dte, selloRecibido: 'S' }))
+    expect(Math.min(...porDefecto.map((t) => t.x))).toBeGreaterThanOrEqual(5 * PT_POR_MM - 0.01)
+  })
+
+  it('rechaza un ancho imprimible fuera de 30 a 54 mm', async () => {
+    const dte = factura()
+    for (const anchoImprimible of [20, 58, Number.NaN]) {
+      await expect(generarTicketTermico(dte, { anchoImprimible })).rejects.toThrow(RangeError)
+    }
   })
 })

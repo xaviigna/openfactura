@@ -2269,7 +2269,7 @@
           "DTE"
         ],
         "summary": "Ticket térmico de 58 mm (PDF)",
-        "description": "PDF en blanco y negro, del ancho de un rollo de 58 mm, para el punto de venta. Lleva código de generación, número de control, sello de recepción, QR de consulta pública y líneas de firma. Los montos salen del DTE, sin recalcular. No sustituye la representación gráfica de página (`/pdf`).\n\nPermiso: `dte:read`.",
+        "description": "PDF en blanco y negro, del ancho de un rollo de 58 mm (contenido de 48 mm), para el punto de venta. Lleva código de generación, número de control, sello de recepción, líneas de firma y, si el documento trae fecha y ambiente, el QR de consulta pública. Los montos salen del DTE, sin recalcular. No sustituye la representación gráfica de página (`/pdf`), que sigue siendo la oficial de CCF, NC y ND. Un documento muy largo sale en varias páginas del mismo ancho.\n\nPermiso: `dte:read`.",
         "x-permiso": "dte:read",
         "parameters": [
           {

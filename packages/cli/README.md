@@ -220,7 +220,7 @@ openfactura dte json 0862382B-0BB8-42A0-BB6B-B42DCCDF1EA4 -o dte.json
 openfactura dte pdf 0862382B-0BB8-42A0-BB6B-B42DCCDF1EA4                # guarda <codigo>.pdf aquí
 openfactura dte pdf 0862382B-0BB8-42A0-BB6B-B42DCCDF1EA4 -o factura.pdf
 
-openfactura dte ticket 0862382B-0BB8-42A0-BB6B-B42DCCDF1EA4             # ticket de 58 mm
+openfactura dte ticket 0862382B-0BB8-42A0-BB6B-B42DCCDF1EA4             # ticket de 58 mm (no sustituye al PDF)
 openfactura dte ticket 0862382B-0BB8-42A0-BB6B-B42DCCDF1EA4 -o ticket.pdf
 ```
 
