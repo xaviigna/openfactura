@@ -165,6 +165,22 @@ describe('otros DTE', () => {
     expect(dte.resumen).toMatchObject({ totalGravada: 350, totalPagar: 350 })
   })
 
+  it('factura de exportación: aplica porcentajeDescuento a descuGravada y limita el descuento global', () => {
+    const receptor = { nombre: 'ACME Inc.', tipoDocumento: '37', numDocumento: 'US-123456', codPais: 'US', complemento: '1 Main St, Austin TX', tipoPersona: 2 as const, descActividad: 'Software' }
+    const items = [{ descripcion: 'Café oro', cantidad: 100, precioUni: 3.5 }]
+    const pct = construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, porcentajeDescuento: 10 })
+    sinProblemas(pct)
+    expect(pct.resumen).toMatchObject({ totalGravada: 350, descuGravada: 35, porcentajeDescuento: 10, montoTotalOperacion: 315, totalPagar: 315 })
+
+    // El porcentaje manda sobre el monto fijo, igual que en `descuentos.porcentaje` de FE/CCF.
+    const ambos = construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, porcentajeDescuento: 10, descuento: 99 })
+    sinProblemas(ambos)
+    expect(ambos.resumen.descuGravada).toBe(35)
+
+    expect(() => construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, descuento: 351, flete: 1000 })).toThrow(/descuento/i)
+    expect(() => construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, porcentajeDescuento: -5 })).toThrow(/descuento/i)
+  })
+
   it('comprobante de retención (07, v2)', () => {
     const dte = construirRetencion(ctx(), {
       receptor: contribuyente,

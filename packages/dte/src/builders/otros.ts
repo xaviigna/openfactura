@@ -104,6 +104,7 @@ export interface ExportacionInput extends CondicionPago {
   items: Array<Omit<ItemInput, 'tipoVenta'>>
   /** Descuento global a ventas gravadas. */
   descuento?: number
+  /** Porcentaje (0 a 100) del descuento global: si se indica, calcula `descuGravada` y manda sobre `descuento`. */
   porcentajeDescuento?: number
   seguro?: number
   flete?: number
@@ -128,7 +129,9 @@ export function construirExportacion(ctx: Contexto, input: ExportacionInput): Dt
   // Exportaciones: IVA 0% (tributo C3) en toda línea gravada.
   const lineas = calcularLineas(input.items.map(i => ({ ...i, tributos: i.tributos ?? ['C3'] })), { preciosConIva: false, ivaComoTributo: false })
   const totalGravada = r2(sumar(lineas.map(l => l.ventaGravada)))
-  const descuGravada = r2(input.descuento ?? 0)
+  const pct = input.porcentajeDescuento
+  const descuGravada = r2(pct !== undefined ? (totalGravada * pct) / 100 : (input.descuento ?? 0))
+  if (descuGravada < 0 || descuGravada > totalGravada) throw new Error('El descuento global no puede ser negativo ni superar las ventas gravadas')
   const seguro = r2(input.seguro ?? 0)
   const flete = r2(input.flete ?? 0)
   const totalNoGravado = r2(sumar(lineas.map(l => l.noGravado)))
@@ -178,7 +181,7 @@ export function construirExportacion(ctx: Contexto, input: ExportacionInput): Dt
     resumen: {
       totalGravada,
       descuGravada,
-      porcentajeDescuento: r2(input.porcentajeDescuento ?? 0),
+      porcentajeDescuento: r2(pct ?? 0),
       totalDescu: r2(sumar(lineas.map(l => l.montoDescu)) + descuGravada),
       seguro,
       flete,
