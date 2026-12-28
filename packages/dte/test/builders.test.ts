@@ -177,6 +177,13 @@ describe('otros DTE', () => {
     sinProblemas(ambos)
     expect(ambos.resumen.descuGravada).toBe(35)
 
+    // Normativa 2.0, Annex IV, field 134: 0.00 means no percentage applies, so the fixed amount is kept.
+    for (const porcentajeDescuento of [0, null as unknown as undefined]) {
+      const fijo = construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, descuento: 50, porcentajeDescuento })
+      sinProblemas(fijo)
+      expect(fijo.resumen).toMatchObject({ descuGravada: 50, porcentajeDescuento: 0, montoTotalOperacion: 300, totalPagar: 300 })
+    }
+
     expect(() => construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, descuento: 351, flete: 1000 })).toThrow(/descuento/i)
     expect(() => construirExportacion(ctx(), { receptor, tipoItemExpor: 1, items, porcentajeDescuento: -5 })).toThrow(/descuento/i)
   })

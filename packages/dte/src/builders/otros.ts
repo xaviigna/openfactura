@@ -129,7 +129,8 @@ export function construirExportacion(ctx: Contexto, input: ExportacionInput): Dt
   // Exportaciones: IVA 0% (tributo C3) en toda línea gravada.
   const lineas = calcularLineas(input.items.map(i => ({ ...i, tributos: i.tributos ?? ['C3'] })), { preciosConIva: false, ivaComoTributo: false })
   const totalGravada = r2(sumar(lineas.map(l => l.ventaGravada)))
-  const pct = input.porcentajeDescuento
+  // 0 or null means no percentage applies (Normativa 2.0, Annex IV, field 134): use the fixed amount.
+  const pct = input.porcentajeDescuento || undefined
   const descuGravada = r2(pct !== undefined ? (totalGravada * pct) / 100 : (input.descuento ?? 0))
   if (descuGravada < 0 || descuGravada > totalGravada) throw new Error('El descuento global no puede ser negativo ni superar las ventas gravadas')
   const seguro = r2(input.seguro ?? 0)
