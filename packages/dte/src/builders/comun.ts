@@ -268,7 +268,8 @@ export function totalizarVentas(lineas: LineaCalculada[], descuentos: Descuentos
   const totalNoSuj = r2(sumar(lineas.map(l => l.ventaNoSuj)))
   const totalExenta = r2(sumar(lineas.map(l => l.ventaExenta)))
   const totalGravada = r2(sumar(lineas.map(l => l.ventaGravada)))
-  const pct = descuentos.porcentaje
+  // 0 or null means no percentage applies (Normativa 2.0, Annex IV, field 134): use the fixed amounts.
+  const pct = descuentos.porcentaje || undefined
   const global = (total: number, monto?: number) => r2(pct !== undefined ? (total * pct) / 100 : (monto ?? 0))
   const descuNoSuj = global(totalNoSuj, descuentos.noSujeta)
   const descuExenta = global(totalExenta, descuentos.exenta)

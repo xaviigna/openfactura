@@ -123,6 +123,28 @@ describe('Notas (05/06, v4)', () => {
   })
 })
 
+describe('fixed global discount without a percentage', () => {
+  // Normativa 2.0, Annex IV, field 134: 0.00 means no percentage applies, so the fixed amounts are kept.
+  const items = [{ descripcion: 'Café', cantidad: 100, precioUni: 3.5 }, { descripcion: 'Libro', cantidad: 1, precioUni: 20, tipoVenta: 'exenta' as const }]
+  const montos = { gravada: 50, exenta: 5 }
+  for (const porcentaje of [0, null as unknown as undefined]) {
+    const descuentos = { ...montos, porcentaje }
+
+    it(`Factura keeps it with porcentaje ${porcentaje}`, () => {
+      const dte = construirFactura(ctx(), { items, descuentos })
+      sinProblemas(dte)
+      expect(dte.resumen).toMatchObject({ descuGravada: 50, descuExenta: 5, porcentajeDescuento: 0, totalDescu: 55, subTotal: 315, totalPagar: 315 })
+      expect(dte.resumen).toEqual(construirFactura(ctx(), { items, descuentos: montos }).resumen)
+    })
+
+    it(`Crédito Fiscal keeps it, and charges IVA on the discounted base, with porcentaje ${porcentaje}`, () => {
+      const dte = construirCreditoFiscal(ctx(), { receptor: contribuyente, items, descuentos })
+      sinProblemas(dte)
+      expect(dte.resumen).toMatchObject({ descuGravada: 50, descuExenta: 5, porcentajeDescuento: 0, subTotal: 315, totalPagar: 354 })
+    })
+  }
+})
+
 describe('otros DTE', () => {
   it('nota de remisión (04, v4)', () => {
     const dte = construirNotaRemision(ctx(), { receptor: contribuyente, bienTitulo: '04', items: [{ descripcion: 'Laptop', cantidad: 2, precioUni: 800 }] })
