@@ -188,4 +188,28 @@ describe('evento de operaciones especiales (17)', () => {
     })
     expect(futura.status).toBe(400)
   })
+
+  it('rechaza fechas de calendario inexistentes en vez de pasarlas al mes siguiente', async () => {
+    const { cliente } = await nuevaOrganizacion({ emisor: true })
+    for (const fecha of ['2026-02-30', '2026-04-31', '2026-02-29']) {
+      const r = await cliente.json('POST', '/api/v1/eventos/operaciones-especiales', {
+        tipoDocumento: '02',
+        fecha,
+        items: [{ descripcion: 'Facturas simplificadas', docDel: '1', docAl: '5', precioUni: 10 }],
+      })
+      expect(r.status, fecha).toBe(400)
+    }
+    // Un 29 de febrero de año bisiesto sí es válido.
+    const bisiesto = await cliente.json('POST', '/api/v1/eventos/operaciones-especiales', {
+      tipoDocumento: '02',
+      fecha: '2024-02-29',
+      items: [{ descripcion: 'Facturas simplificadas', docDel: '1', docAl: '5', precioUni: 10 }],
+    })
+    expect(bisiesto.status).toBe(201)
+    const detalle = await cliente.json('GET', `/api/v1/eventos/${bisiesto.cuerpo.codigoGeneracion}`)
+    expect(detalle.cuerpo.dte.identificacion.fecEmi).toBe('2024-02-29')
+    // Las fechas inválidas no llegaron al MH ni quedaron guardadas.
+    const lista = await cliente.json('GET', '/api/v1/eventos?tipo=operaciones_especiales')
+    expect(lista.cuerpo).toHaveLength(1)
+  })
 })

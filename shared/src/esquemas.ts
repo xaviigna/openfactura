@@ -248,7 +248,18 @@ export const esquemaListaDtes = z.object({
 })
 export type ListaDtesEntrada = z.infer<typeof esquemaListaDtes>
 
-const fechaAAAAMMDD = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa el formato AAAA-MM-DD')
+const fechaAAAAMMDD = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Usa el formato AAAA-MM-DD')
+  .refine((v) => {
+    const [anio, mes, dia] = v.split('-').map(Number) as [number, number, number]
+    const fecha = new Date(Date.UTC(anio, mes - 1, dia))
+    return (
+      fecha.getUTCFullYear() === anio &&
+      fecha.getUTCMonth() === mes - 1 &&
+      fecha.getUTCDate() === dia
+    )
+  }, 'La fecha no existe en el calendario')
 
 /** Evento de Retorno (18): bienes devueltos de una Factura, Factura de Exportación o Sujeto Excluido. */
 export const esquemaRetorno = z.object({
